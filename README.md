@@ -1,4 +1,4 @@
-# LOGISCOPE frontend
+# LOGISCOPE  frontend
 
 Responsive fleet operations control tower built with React, TypeScript and Vite. This repository phase contains only the frontend: there is no FastAPI service, database, Condense pipeline or authentication backend.
 
