@@ -1,0 +1,22 @@
+# Keep the build context minimal and secrets out of the image.
+.git
+.gitignore
+.dockerignore
+Dockerfile
+
+# Python caches / virtualenvs
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Tests, docs and local env files are not needed to run the service.
+tests/
+README.md
+.env
+.env.*
+!.env.example

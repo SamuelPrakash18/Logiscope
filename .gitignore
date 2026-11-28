@@ -31,3 +31,15 @@ Thumbs.db
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+# Python (backend)
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.venv/
+**/htmlcov/
+**/.coverage*
+
+# Kafka local artifacts
+**/kafka-logs/
+**/__consumer_offsets/

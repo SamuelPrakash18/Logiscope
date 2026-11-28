@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+.hypothesis/
+
+# Local environment variables and secrets — NEVER commit real values.
+# .env.example IS tracked (see the negation below).
+.env
+.env.*
+!.env.example
+
+# Local database / dump files (never commit data or credentials).
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# Logs
+*.log
+
+# OS / Editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Coverage / test artifacts
+.pytest_cache/
+.coverage*
+coverage.xml
+htmlcov/
+coverage/
+report.xml
+
+# Kafka local artifacts (consumer offset caches, local logs)
+*.kafka
+kafka-logs/
+**/__consumer_offsets/
+
+# Note: requirements.txt, requirements-dev.txt, env_variables.json and the
+# Dockerfile are intentionally tracked — they are required to build and run
+# the service. app/kafka/ is source code and must stay tracked.

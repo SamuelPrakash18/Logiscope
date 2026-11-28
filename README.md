@@ -1,6 +1,6 @@
 # LOGISCOPE  frontend
 
-Responsive fleet operations control tower built with React, TypeScript and Vite. This repository phase contains only the frontend: there is no FastAPI service, database, Condense pipeline or authentication backend.
+Responsive fleet operations control tower built with React, TypeScript and Vite. This repository contains the frontend and a stateless FastAPI backend (`backend/`). See `backend/README.md` for backend and Docker documentation.
 
 ## Architecture
 
@@ -34,3 +34,28 @@ When `VITE_DATA_MODE=api`, active data queries refresh in the background every 3
 ## Current feature capabilities
 
 Fleet, geofence, alert, incident, map, analytics, system health and preference views are implemented with usable demo data. Routes/deliveries deliberately show an unavailable state until actual route data is supplied. Authentication is a demo entry point only; no credential is sent or persisted.
+
+## Backend
+
+The FastAPI service lives in `backend/`. It is stateless, environment-driven and exposes the REST API the frontend calls (`/vehicles`, `/zones`, `/alerts`, `/incidents`, `/routes`, `/deliveries`, `/health`), matching `frontend/src/types/models.ts`. Data is in-memory by default; set `DATABASE_URL` to persist to Postgres/Neon.
+
+```sh
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload --port 8000
+curl http://localhost:8000/health
+```
+
+To use Neon, set `DATABASE_URL` (with `sslmode=require`) before starting; the schema is created automatically and seeded when empty. See `backend/README.md` for details.
+
+**Docker is optional** — plain Python/`uvicorn` is the default for local development. To build and run the backend image (only if you want a container):
+
+```sh
+docker build -t logiscope-backend ./backend
+docker run --env-file backend/.env -p 8000:8000 logiscope-backend
+curl http://localhost:8000/health
+docker rm -f logiscope-backend-run
+```
+
+Render deploys the backend as a Web Service (native Python runtime by default; Docker runtime optional). Full details, including how to select the Docker runtime and configure environment variables, are in `backend/README.md`. No separate Condense Docker image is built unless the Condense deployment documentation explicitly requires one.

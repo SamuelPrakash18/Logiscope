@@ -1,0 +1,17 @@
+# Logiscope backend runtime dependencies.
+# Pinned to compatible release ranges so Render and Docker resolve identically.
+
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+pydantic-settings==2.6.1
+
+# --- Kafka client (used only when KAFKA_ENABLED=true) --------------------
+# Imported lazily by app/kafka so the service boots without it when disabled.
+confluent-kafka==2.6.1
+
+# --- Database -------------------------------------------------------------
+# DATABASE_URL is a Postgres/Neon connection string. The driver is required
+# at runtime only when DATABASE_URL is set.
+psycopg[binary]==3.2.3
+psycopg-pool==3.2.4
