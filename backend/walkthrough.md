@@ -7,6 +7,55 @@ this machine.
 
 ---
 
+## 0. JSONB parameter adaptation (recent fix)
+
+**Symptom.** Startup seeding failed on Postgres/Neon:
+
+```
+column "coordinates" is of type jsonb but expression is of type text[]
+```
+
+**Cause.** psycopg 3 has no automatic adapter for a Python `dict`/`list`
+bound to a `jsonb` column. Without a wrapper the value is dumped as a Postgres
+array literal and rejected by the server.
+
+**Fix.** `app/store.py` adapts every parameter for its destination column
+before it reaches the driver:
+
+| Helper | Purpose |
+| --- | --- |
+| `_JSONB_COLUMNS` | table -> JSONB column mapping derived from the DDL in `app/db.py` |
+| `_JSON_COLUMNS` | table -> plain `json` column mapping (empty today, kept for future columns) |
+| `_adapt_json_params(table, column, value)` | wraps `dict`/`list`/`tuple` in `psycopg.types.json.Jsonb` (`Json` for `json` columns) |
+| `_adapt_params(table, columns, values)` | positional adaptation used by every INSERT |
+| `_adapt_mapping(table, mapping)` | adaptation used by every UPDATE/PATCH |
+| `_row_from_db(table, row)` | decodes legacy JSON-string rows and maps snake_case -> camelCase |
+
+**Behaviour preserved.**
+
+- Structured data stays **structured JSON in the database** — nothing is
+  blindly cast to `str`.
+- Scalars, timestamps, booleans and `None` are passed through untouched.
+- Columns with no JSON mapping are left exactly as before, so ordinary
+  parameters keep working.
+- The schema is unchanged and no existing Neon data is deleted or reset.
+  Seeding remains **additive**: a table is only written to when it is empty.
+- Every write path is covered — vehicles, zones (create + update), alerts
+  (patch), incidents (patch) and routes — so the same failure cannot recur for
+  telemetry, alerts, incidents or raw payloads.
+
+**Regression tests.** `tests/test_store_json.py` pins the fix with a fake
+`Database` and a stubbed `Jsonb` wrapper (no live database required), covering
+each JSONB column, scalar/NULL pass-through, the non-JSON column case, the
+legacy JSON-string read path and a full simulated startup seed.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests/test_store_json.py -v
+```
+
+---
+
 ## 1. What this service is
 
 - A **FastAPI** application (`app/main.py`) exposing the full REST API the
@@ -42,7 +91,8 @@ backend/
 ├── tests/
 │   ├── test_main.py         health/config/shutdown tests
 │   ├── test_api.py          REST API + store tests
-│   └── test_kafka.py        Kafka pipeline tests (broker mocked)
+│   ├── test_kafka.py        Kafka pipeline tests (broker mocked)
+│   └── test_store_json.py   JSON/JSONB parameter adaptation regression tests
 ├── pytest.ini               pytest configuration
 ├── Dockerfile               multi-stage image (OPTIONAL)
 ├── .dockerignore
@@ -444,3 +494,63 @@ variable.
 
 Tables: `vehicles`, `zones`, `alerts`, `incidents`, `routes`, `deliveries`.
 Variable-shape fields use `jsonb`; timestamps are ISO-8601 text.
+
+---
+
+## 11. Fix — Render startup failure (HTTP 204 response body)
+
+### Symptom
+
+Render's deploy crashed at import time with:
+
+```
+AssertionError: Status code 204 must not have a response body
+```
+
+### Root cause
+
+`@router.post("/{alert_id}/acknowledge", status_code=status.HTTP_204_NO_CONTENT)`
+declared a 204 status but the handler returned `None`, so FastAPI inferred a
+JSON response body — illegal for `204 No Content`. FastAPI validates this at
+app-build time, so the whole service failed to start.
+
+### Fix (`app/routers/alerts.py`)
+
+- Imported `Response` from `fastapi`.
+- `acknowledge_alert` and `resolve_alert` now declare
+  `response_class=Response` on the decorator and
+  `return Response(status_code=status.HTTP_204_NO_CONTENT)`.
+- Return annotation changed `-> None` → `-> Response`.
+- Database update and `NotFoundError` business logic unchanged.
+
+### Other 204 endpoints
+
+- `app/routers/zones.py` `delete_zone` already used the correct `Response`
+  pattern — no change needed.
+- A repo-wide search for `HTTP_204_NO_CONTENT` found no other affected routes.
+
+### Regression tests (`tests/test_api.py`)
+
+- `test_acknowledge_alert_returns_bodyless_204`
+- `test_resolve_alert_returns_bodyless_204`
+- `test_all_204_routes_declare_no_response_body`
+
+Each asserts `status_code == 204` and `content == b""`, catching this class of
+startup crash in CI before deploy.
+
+### Verify locally / in CI
+
+```bash
+cd backend
+pip install -r requirements.txt -r requirements-dev.txt
+python -c "from app.main import create_app; create_app(); print('startup OK')"
+pytest tests/test_api.py -v
+```
+
+> Note: the live import check could not run in the editing sandbox because PyPI
+> is unreachable there; static analysis (`get_errors`) was clean.
+
+### Commit
+
+`fix(alerts): make 204 endpoints return a bodyless Response` — pushed to `main`
+(`761d2e7`) to trigger the Render deploy.

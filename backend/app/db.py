@@ -20,7 +20,9 @@ Design notes
   blocked.
 * **JSON columns.** Variable-shape fields (coordinates, boundaries, trigger
   conditions, paths) are stored as ``jsonb`` and round-trip through the
-  Pydantic schemas unchanged.
+  Pydantic schemas unchanged. psycopg 3 needs structured values wrapped in
+  ``psycopg.types.json.Jsonb`` (or ``Json``) before they are bound to those
+  columns — :mod:`app.store` does that in one place, see ``_adapt_params``.
 """
 
 from __future__ import annotations
