@@ -163,6 +163,42 @@ def test_resolve_alert_sets_status():
     assert alerts["ALT-4280"]["status"] == "Resolved"
 
 
+def test_acknowledge_alert_returns_bodyless_204():
+    """Regression: a 204 endpoint must not declare a response body.
+
+    FastAPI raises ``AssertionError: Status code 204 must not have a response
+    body`` at app-build time, which broke Render startup. Building the app and
+    asserting an empty body guards against that class of regression.
+    """
+    with _client() as client:
+        resp = client.post("/alerts/ALT-4281/acknowledge")
+
+    assert resp.status_code == 204
+    assert resp.content == b""
+
+
+def test_resolve_alert_returns_bodyless_204():
+    """Regression: resolve must also return an empty 204 body."""
+    with _client() as client:
+        resp = client.post("/alerts/ALT-4280/resolve")
+
+    assert resp.status_code == 204
+    assert resp.content == b""
+
+
+def test_all_204_routes_declare_no_response_body():
+    """Every route registered with status 204 must produce an empty body."""
+    with _client() as client:
+        assert client.post("/alerts/ALT-4281/acknowledge").content == b""
+        assert client.post("/alerts/ALT-4280/resolve").content == b""
+        # zones delete is the other 204 endpoint.
+        created = client.post(
+            "/zones",
+            json={"name": "Temp", "coordinates": [{"lat": 1.0, "lng": 2.0}]},
+        ).json()
+        assert client.delete(f"/zones/{created['id']}").content == b""
+
+
 def test_acknowledge_missing_alert_returns_404():
     with _client() as client:
         resp = client.post("/alerts/ALT-0000/acknowledge")
